@@ -1,38 +1,160 @@
-@model Lapangan
+@* ===== ALIF (ORANG 2): Form Tambah & Edit Lapangan (Upload Foto, URL Gambar, 7 Cabang Olahraga, Checklist Fasilitas) ===== *@
+@model LapanganFormViewModel
+@{
+    var semuaJenis = JenisLapanganHelper.DapatkanSemuaJenis();
+    var semuaFasilitas = FasilitasHelper.DapatkanSemuaFasilitas();
+}
+
 <div class="row justify-content-center">
-    <div class="col-md-6">
-        <div class="glass p-4">
-            <h3 class="fw-bold mb-4">@(Model.Id == 0 ? "Tambah" : "Edit") Lapangan</h3>
-            <form method="post">
+    <div class="col-lg-8">
+        <div class="glass p-4 p-md-5">
+            <h3 class="fw-bold mb-1">@(Model.Id == 0 ? "Tambah" : "Edit") Lapangan</h3>
+            <p class="text-secondary small mb-4">Lengkapi informasi arena, foto lapangan asli, dan fasilitas yang tersedia.</p>
+
+            @if (ViewBag.Err != null)
+            {
+                <div class="alert alert-danger"><i class="bi bi-exclamation-triangle me-1"></i> @ViewBag.Err</div>
+            }
+
+            <form method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
                 <input type="hidden" name="Id" value="@Model.Id">
 
-                <label class="small text-secondary">Nama</label>
-                <input name="Nama"
-                    value="@Model.Nama"
-                    class="form-control mb-3"
-                    required>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-7">
+                        <label class="small text-secondary mb-1">Nama Lapangan</label>
+                        <input name="Nama"
+                               value="@Model.Nama"
+                               class="form-control"
+                               placeholder="Contoh: Arena Mini Soccer Utama"
+                               required>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="small text-secondary mb-1">Cabang Olahraga</label>
+                        <select name="Jenis" class="form-select">
+                            @foreach (var j in semuaJenis)
+                            {
+                                <option value="@j" selected="@(Model.Jenis == j)">@j</option>
+                            }
+                        </select>
+                    </div>
+                </div>
 
-                <label class="small text-secondary">Jenis</label>
-                <select name="Jenis" class="form-select mb-3">
-                    <option selected="@(Model.Jenis == "Futsal")">Futsal</option>
-                    <option selected="@(Model.Jenis == "Badminton")">Badminton</option>
-                </select>
+                <div class="mb-3">
+                    <label class="small text-secondary mb-1">Harga Sewa per Jam (Rp)</label>
+                    <input name="Harga"
+                           type="number"
+                           min="10000"
+                           step="5000"
+                           value="@((int)Model.Harga)"
+                           class="form-control"
+                           required>
+                </div>
 
-                <label class="small text-secondary">Harga per jam</label>
-                <input name="Harga"
-                        type="number"
-                        value="@((int)Model.Harga)"
-                        class="form-control mb-3"
-                        required>
+                @* Bagian Upload Foto Asli & Input URL Gambar *@
+                <div class="p-3 rounded-4 mb-3" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1)">
+                    <label class="fw-semibold small d-block mb-2">
+                        <i class="bi bi-image text-info me-1"></i> Foto Lapangan Asli
+                    </label>
 
-                <label class="small text-secondary">Deskripsi</label>
-                <textarea name="Deskripsi"
-                            rows="3"
-                            class="form-control mb-4">@Model.Deskripsi</textarea>
+                    <div id="wadahPreview" class="mb-3 @(string.IsNullOrWhiteSpace(Model.FotoUrl) ? "d-none" : "")">
+                        <img id="imgPreview"
+                             src="@Model.FotoUrl"
+                             alt="Preview Foto Lapangan"
+                             class="rounded-3 border border-secondary border-opacity-25"
+                             style="max-height:180px;width:100%;object-fit:cover;">
+                    </div>
 
-                <button class="btn btn-grad">Simpan</button>
-                <a class="btn btn-outline-light" asp-action="Kelola">Batal</a>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="small text-secondary mb-1">Upload File Gambar (JPG/PNG/WEBP, maks 5 MB)</label>
+                            <input type="file"
+                                   id="inputFileFoto"
+                                   name="FotoFile"
+                                   accept=".jpg,.jpeg,.png,.webp,.gif"
+                                   class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small text-secondary mb-1">Atau Masukkan URL Gambar</label>
+                            <input type="text"
+                                   id="inputUrlFoto"
+                                   name="FotoUrl"
+                                   value="@Model.FotoUrl"
+                                   class="form-control"
+                                   placeholder="https://... atau /images/lapangan/...">
+                        </div>
+                    </div>
+                    <div class="form-text text-secondary small mt-1">
+                        Jika Anda meng-upload file gambar baru, file tersebut akan otomatis diutamakan.
+                    </div>
+                </div>
+
+                @* Bagian Checklist Fasilitas Lapangan *@
+                <div class="mb-3">
+                    <label class="fw-semibold small d-block mb-2">
+                        <i class="bi bi-check2-square text-info me-1"></i> Checklist Fasilitas Lapangan
+                    </label>
+                    <div class="row g-2">
+                        @foreach (var fas in semuaFasilitas)
+                        {
+                            var terpilih = Model.FasilitasTerpilih.Any(x => x.Equals(fas, StringComparison.OrdinalIgnoreCase));
+                            <div class="col-6 col-md-4">
+                                <label class="fasilitas-item d-flex align-items-center gap-2 w-100">
+                                    <input type="checkbox"
+                                           name="FasilitasTerpilih"
+                                           value="@fas"
+                                           class="form-check-input mt-0"
+                                           checked="@terpilih">
+                                    <span class="small">
+                                        <i class="bi @FasilitasHelper.DapatkanIkonFasilitas(fas) text-info me-1"></i>@fas
+                                    </span>
+                                </label>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="small text-secondary mb-1">Deskripsi Lapangan</label>
+                    <textarea name="Deskripsi"
+                              rows="3"
+                              class="form-control"
+                              placeholder="Jelaskan spesifikasi lantai/rumput, ukuran lapangan, atau keunggulan lainnya...">@Model.Deskripsi</textarea>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-grad px-4">
+                        <i class="bi bi-check-lg me-1"></i> Simpan Lapangan
+                    </button>
+                    <a class="btn btn-outline-light" asp-action="Kelola">Batal</a>
+                </div>
             </form>
         </div>
     </div>
 </div>
+
+@section Scripts {
+<script>
+    // ===== ALIF (ORANG 2): Menampilkan preview foto secara langsung saat Admin memilih file atau mengisi URL =====
+    const inputFile = document.getElementById('inputFileFoto');
+    const inputUrl = document.getElementById('inputUrlFoto');
+    const imgPreview = document.getElementById('imgPreview');
+    const wadahPreview = document.getElementById('wadahPreview');
+
+    inputFile.addEventListener('change', function () {
+        if (this.files && this.files[0]) {
+            imgPreview.src = URL.createObjectURL(this.files[0]);
+            wadahPreview.classList.remove('d-none');
+        }
+    });
+
+    inputUrl.addEventListener('input', function () {
+        if (!inputFile.files.length && this.value.trim()) {
+            imgPreview.src = this.value.trim();
+            wadahPreview.classList.remove('d-none');
+        } else if (!inputFile.files.length && !this.value.trim()) {
+            wadahPreview.classList.add('d-none');
+        }
+    });
+</script>
+}

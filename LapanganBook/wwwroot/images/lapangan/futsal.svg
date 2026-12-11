@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="340" fill="url(#g)"/>
+  <g stroke="#ffffff88" stroke-width="4" fill="none">
+    <rect x="40" y="30" width="520" height="280" rx="8"/>
+    <line x1="300" y1="30" x2="300" y2="310"/>
+    <circle cx="300" cy="170" r="52"/>
+    <path d="M40 100 H115 V240 H40 M560 100 H485 V240 H560"/>
+  </g>
+  <text x="50%" y="92%" text-anchor="middle" fill="#ffffffcc" font-family="Poppins, sans-serif" font-size="16" font-weight="600">ARENA FUTSAL INDOOR</text>
+</svg>

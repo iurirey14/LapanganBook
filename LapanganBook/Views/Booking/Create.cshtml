@@ -1,31 +1,248 @@
 @model Lapangan
-<div class="row justify-content-center"><div class="col-lg-6"><div class="glass p-4">
-<div class="thumb @Model.Jenis mb-3" style="height:100px"><i class="bi bi-calendar-check"></i></div>
-<h3 class="fw-bold">@Model.Nama</h3><p class="text-secondary">Rp @Model.Harga.ToString("N0") / jam</p>
-@if(ViewBag.Err!=null){<div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> @ViewBag.Err</div>}
-<form method="post">
-<label class="small text-secondary">Tanggal</label><input type="date" name="tanggal" class="form-control mb-2" min="@DateTime.Today.ToString("yyyy-MM-dd")" value="@DateTime.Today.ToString("yyyy-MM-dd")" required>
-<div id="info" class="small text-secondary mb-3"></div>
-<div class="row"><div class="col"><label class="small text-secondary">Jam mulai</label><select name="jam" class="form-select mb-3">@for(int i=8;i<=21;i++){<option value="@i">@i.ToString("00"):00</option>}</select></div>
-<div class="col"><label class="small text-secondary">Durasi</label><select id="durasi" name="durasi" class="form-select mb-3">@for(int i=1;i<=4;i++){<option value="@i">@i jam</option>}</select></div></div>
-<div class="d-flex justify-content-between align-items-center p-3 rounded-4 mb-3" style="background:#ffffff0d"><span class="text-secondary">Total bayar</span><h4 class="brand mb-0" id="total"></h4></div>
-<button class="btn btn-grad w-100 btn-lg">Konfirmasi Booking</button></form></div></div></div>
-@section Scripts{<script>
-const h=@((int)Model.Harga);
-const d=document.getElementById('durasi'), t=document.getElementById('total'), info=document.getElementById('info');
-const tgl=document.querySelector('[name=tanggal]'), jam=document.querySelector('[name=jam]');
-const pad=n=>String(n).padStart(2,'0')+':00';
-const u=()=>t.textContent='Rp '+(h*d.value).toLocaleString('id-ID');
-async function muat(){
-  try{
-    const r=await fetch(/Booking/JamTerisi?id=@Model.Id&tanggal=${tgl.value});
-    const x=await r.json();
-    [...jam.options].forEach(o=>{ o.disabled=x.includes(+o.value); o.text=pad(o.value)+(o.disabled?' (terisi)':''); });
-    info.textContent = x.length ? 'Jam terisi: '+x.map(pad).join(', ') : 'Semua jam masih kosong';
-    const first=[...jam.options].find(o=>!o.disabled); if(first) jam.value=first.value;
-  }catch(e){ info.textContent=''; }
+@{
+    // ===== ALIF (ORANG 2): Menyiapkan data visual foto, ikon olahraga, fasilitas, & voucher aktif =====
+    var kelasCss = JenisLapanganHelper.DapatkanKelasCss(Model.Jenis);
+    var ikonOlahraga = JenisLapanganHelper.DapatkanIkon(Model.Jenis);
+    var daftarFasilitas = Model.AmbilDaftarFasilitas();
+    var voucherAktif = ViewBag.VoucherAktif as List<Voucher> ?? new List<Voucher>();
 }
-tgl.onchange=muat; d.onchange=u;
-document.querySelector('form').onsubmit=()=>confirm(Konfirmasi booking?\n\nTanggal: ${tgl.value}\nJam: ${pad(jam.value)} - ${pad(+jam.value + +d.value)}\nTotal: ${t.textContent});
-u(); muat();
-</script>}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="glass p-4">
+            @* ===== ALIF (ORANG 2): Menampilkan Foto Lapangan Asli atau Gradien Cabang Olahraga ===== *@
+            <div class="thumb @kelasCss mb-3" style="height:170px">
+                @if (!string.IsNullOrWhiteSpace(Model.FotoUrl))
+                {
+                    <img src="@Model.FotoUrl"
+                         alt="@Model.Nama"
+                         class="thumb-img"
+                         onerror="this.style.display='none'; this.nextElementSibling.classList.remove('d-none');" />
+                    <i class="bi @ikonOlahraga d-none"></i>
+                }
+                else
+                {
+                    <i class="bi @ikonOlahraga"></i>
+                }
+            </div>
+
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <h3 class="fw-bold mb-1">@Model.Nama</h3>
+                    <p class="text-secondary mb-2">Rp @Model.Harga.ToString("N0") / jam</p>
+                </div>
+                <span class="badge text-bg-secondary">
+                    <i class="bi @ikonOlahraga me-1"></i>@Model.Jenis
+                </span>
+            </div>
+
+            @* ===== ALIF (ORANG 2): Menampilkan Badge Checklist Fasilitas Lapangan ===== *@
+            @if (daftarFasilitas.Any())
+            {
+                <div class="d-flex flex-wrap gap-1 mb-3">
+                    @foreach (var fas in daftarFasilitas)
+                    {
+                        <span class="badge-fasilitas">
+                            <i class="bi @FasilitasHelper.DapatkanIkonFasilitas(fas) text-info"></i> @fas
+                        </span>
+                    }
+                </div>
+            }
+
+            @if (ViewBag.Err != null)
+            {
+                <div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> @ViewBag.Err</div>
+            }
+
+            <form method="post">
+                <label class="small text-secondary">Tanggal</label>
+                <input type="date"
+                       name="tanggal"
+                       class="form-control mb-2"
+                       min="@DateTime.Today.ToString("yyyy-MM-dd")"
+                       value="@DateTime.Today.ToString("yyyy-MM-dd")"
+                       required>
+                <div id="info" class="small text-secondary mb-3"></div>
+
+                <div class="row">
+                    <div class="col">
+                        <label class="small text-secondary">Jam mulai</label>
+                        <select name="jam" class="form-select mb-3">
+                            @for (int i = 8; i <= 21; i++)
+                            {
+                                <option value="@i">@i.ToString("00"):00</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col">
+                        <label class="small text-secondary">Durasi</label>
+                        <select id="durasi" name="durasi" class="form-select mb-3">
+                            @for (int i = 1; i <= 4; i++)
+                            {
+                                <option value="@i">@i jam</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                @* ===== ALIF (ORANG 2): Input Kode Voucher Diskon & Tombol Cek Promo ===== *@
+                <div class="mb-3">
+                    <label class="small text-secondary mb-1">
+                        <i class="bi bi-ticket-perforated text-warning me-1"></i>Kode Voucher Diskon (Opsional)
+                    </label>
+                    <div class="input-group">
+                        <input type="text"
+                               id="kodeVoucher"
+                               name="kodeVoucher"
+                               value="@ViewBag.KodeVoucher"
+                               class="form-control text-uppercase"
+                               placeholder="Masukkan kode promo (misal: HEMAT10)">
+                        <button type="button" id="btnPakaiVoucher" class="btn btn-outline-info">
+                            Pakai Voucher
+                        </button>
+                    </div>
+                    <div id="pesanVoucher" class="small mt-1"></div>
+
+                    @if (voucherAktif.Any())
+                    {
+                        <div class="d-flex flex-wrap align-items-center gap-1 mt-2">
+                            <span class="small text-secondary me-1">Promo aktif:</span>
+                            @foreach (var v in voucherAktif)
+                            {
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-light py-0 px-2 rounded-pill"
+                                        style="font-size:0.75rem"
+                                        onclick="pilihVoucherCepat('@v.Kode')"
+                                        title="@v.Deskripsi">
+                                    <i class="bi bi-tag-fill text-info me-1"></i>@v.Kode
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @* ===== ALIF (ORANG 2): Ringkasan Rincian Harga Awal, Potongan Diskon, & Total Akhir ===== *@
+                <div class="p-3 rounded-4 mb-3" style="background:#ffffff0d">
+                    <div id="rincianDiskon" class="d-none mb-2 pb-2 border-bottom border-light border-opacity-10">
+                        <div class="d-flex justify-content-between small text-secondary">
+                            <span>Subtotal Normal</span>
+                            <span id="subtotalTeks"></span>
+                        </div>
+                        <div class="d-flex justify-content-between small text-success fw-semibold mt-1">
+                            <span>Potongan Voucher</span>
+                            <span id="potonganTeks"></span>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-secondary">Total bayar</span>
+                        <h4 class="brand mb-0" id="total"></h4>
+                    </div>
+                </div>
+
+                <button class="btn btn-grad w-100 btn-lg">Konfirmasi Booking</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const h = @((int)Model.Harga);
+const d = document.getElementById('durasi');
+const t = document.getElementById('total');
+const info = document.getElementById('info');
+const tgl = document.querySelector('[name=tanggal]');
+const jam = document.querySelector('[name=jam]');
+
+// ===== ALIF (ORANG 2): Elemen DOM untuk fitur pengecekan Kode Voucher Diskon =====
+const inputKode = document.getElementById('kodeVoucher');
+const btnPakai = document.getElementById('btnPakaiVoucher');
+const pesanVoucher = document.getElementById('pesanVoucher');
+const rincianDiskon = document.getElementById('rincianDiskon');
+const subtotalTeks = document.getElementById('subtotalTeks');
+const potonganTeks = document.getElementById('potonganTeks');
+
+const pad = n => String(n).padStart(2, '0') + ':00';
+const formatRupiah = angka => 'Rp ' + Number(angka).toLocaleString('id-ID');
+
+// ===== ALIF (ORANG 2): Fungsi menghitung total harga & mengecek potongan voucher ke server via AJAX =====
+async function perbaruiHargaDanVoucher() {
+    const subtotal = h * Number(d.value);
+    const kode = inputKode.value.trim();
+
+    // Jika input voucher kosong, tampilkan harga normal tanpa memanggil server
+    if (!kode) {
+        rincianDiskon.classList.add('d-none');
+        pesanVoucher.textContent = '';
+        t.textContent = formatRupiah(subtotal);
+        return;
+    }
+
+    try {
+        const res = await fetch(`/Booking/CekVoucher?id=@Model.Id&durasi=${d.value}&kode=${encodeURIComponent(kode)}`);
+        const hasil = await res.json();
+
+        if (hasil.valid) {
+            pesanVoucher.className = 'small mt-1 text-success';
+            pesanVoucher.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i>${hasil.pesan}`;
+            subtotalTeks.textContent = formatRupiah(hasil.hargaAwal);
+            potonganTeks.textContent = '- ' + formatRupiah(hasil.potongan);
+            rincianDiskon.classList.remove('d-none');
+            t.textContent = formatRupiah(hasil.totalAkhir);
+        } else {
+            pesanVoucher.className = 'small mt-1 text-warning';
+            pesanVoucher.innerHTML = `<i class="bi bi-exclamation-circle me-1"></i>${hasil.pesan}`;
+            rincianDiskon.classList.add('d-none');
+            t.textContent = formatRupiah(subtotal);
+        }
+    } catch (e) {
+        rincianDiskon.classList.add('d-none');
+        t.textContent = formatRupiah(subtotal);
+    }
+}
+
+// ===== ALIF (ORANG 2): Fungsi memilih tombol chip kode voucher cepat =====
+function pilihVoucherCepat(kode) {
+    inputKode.value = kode;
+    perbaruiHargaDanVoucher();
+}
+
+// ===== ALIF (ORANG 2): Perbaikan bug backtick template literal pada fetch JamTerisi =====
+async function muat() {
+    try {
+        const r = await fetch(`/Booking/JamTerisi?id=@Model.Id&tanggal=${tgl.value}`);
+        const x = await r.json();
+        [...jam.options].forEach(o => {
+            o.disabled = x.includes(+o.value);
+            o.text = pad(o.value) + (o.disabled ? ' (terisi)' : '');
+        });
+        info.textContent = x.length ? 'Jam terisi: ' + x.map(pad).join(', ') : 'Semua jam masih kosong';
+        const first = [...jam.options].find(o => !o.disabled);
+        if (first && jam.options[jam.selectedIndex]?.disabled) {
+            jam.value = first.value;
+        }
+    } catch (e) {
+        info.textContent = '';
+    }
+}
+
+tgl.onchange = muat;
+d.onchange = perbaruiHargaDanVoucher;
+btnPakai.onclick = perbaruiHargaDanVoucher;
+inputKode.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        perbaruiHargaDanVoucher();
+    }
+});
+
+// ===== ALIF (ORANG 2): Perbaikan bug backtick template literal pada dialog konfirmasi booking =====
+document.querySelector('form').onsubmit = () => {
+    const infoKode = inputKode.value.trim() ? `\nVoucher: ${inputKode.value.trim().toUpperCase()}` : '';
+    return confirm(`Konfirmasi booking?\n\nTanggal: ${tgl.value}\nJam: ${pad(jam.value)} - ${pad(+jam.value + +d.value)}${infoKode}\nTotal: ${t.textContent}`);
+};
+
+perbaruiHargaDanVoucher();
+muat();
+</script>
+}
